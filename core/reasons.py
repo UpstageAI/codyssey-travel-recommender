@@ -7,14 +7,16 @@ from pathlib import Path
 
 from openai import OpenAI, OpenAIError
 
-from core.limits import take_llm_call
+from core.limits import take_call
 
 MODEL = "solar-pro4"
 PROMPT_FILE = Path(__file__).resolve().parent.parent / "prompts" / "reason.txt"
 TONES = {
-    "friendly": "친구에게 말하듯 다정하게",
-    "guide": "여행 안내서처럼 짧고 정확하게",
+    "friendly": "친구에게 권하듯 다정한 존댓말로, 60자 안팎",
+    "guide": "여행 안내서처럼 짧고 정확하게, 35자 안팎",
 }
+REASON_NOTICE = "추천 이유를 불러오지 못했습니다. 장소 목록은 그대로 볼 수 있습니다."
+PARTIAL_NOTICE = "일부 장소의 추천 이유를 불러오지 못했습니다."
 # LLM 이 장소마다 id 와 이유만 돌려주게 하는 구조화 출력 형식
 REASON_SCHEMA = {
     "type": "object",
@@ -30,7 +32,7 @@ REASON_SCHEMA = {
     },
     "required": ["reasons"],
 }
-logger = logging.getLogger("today-where")
+logger = logging.getLogger(__name__)
 
 
 class ReasonError(Exception):
@@ -65,7 +67,7 @@ def fetch_reasons(places: list[dict], tone: str, kind: str) -> dict[str, str]:
     key = os.environ.get("UPSTAGE_API_KEY")
     if not key:
         raise ReasonError("환경변수 UPSTAGE_API_KEY 가 비어 있다")
-    if not take_llm_call():
+    if not take_call("llm"):
         raise ReasonError("오늘 LLM 호출 상한을 다 씀")
     client = OpenAI(api_key=key, base_url="https://api.upstage.ai/v1", timeout=30, max_retries=1)
     prompt = build_prompt(PROMPT_FILE.read_text(encoding="utf-8"), tone, kind, places)
@@ -82,10 +84,6 @@ def fetch_reasons(places: list[dict], tone: str, kind: str) -> dict[str, str]:
     except OpenAIError as error:
         raise ReasonError(str(error)) from error
     return parse_reasons(response.choices[0].message.content or "", places)
-
-
-REASON_NOTICE = "추천 이유를 불러오지 못했습니다. 장소 목록은 그대로 볼 수 있습니다."
-PARTIAL_NOTICE = "일부 장소의 추천 이유를 불러오지 못했습니다."
 
 
 def add_reasons(places: list[dict], tone: str, kind: str) -> str | None:

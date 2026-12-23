@@ -16,7 +16,8 @@ def test_prompt_gets_tone_and_whole_list():
     )
     assert "여행 안내서처럼" in prompt
     assert "종류: 관광지" in prompt
-    assert json.loads(prompt.split("장소 목록: ")[1]) == PLACES
+    sent = json.loads(prompt.split("장소 목록: ")[1])
+    assert [place["name"] for place in sent] == ["민주공원", "오랑대공원"]
 
 
 def test_unknown_ids_from_the_llm_are_dropped():

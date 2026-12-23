@@ -5,6 +5,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 
 from core.limits import cached, remember
+from core.nearby import add_nearby_cafes, cafes_first
 from core.places import PLACE_TYPES, REGIONS, PlaceApiError, fetch_places
 from core.reasons import TONES, add_reasons
 
@@ -23,11 +24,13 @@ def ping() -> dict:
 
 
 @app.get("/api/places")
-def places(region: str, kind: str, tone: str = "friendly", keyword: str = "") -> JSONResponse:
+def places(
+    region: str, kind: str, tone: str = "friendly", keyword: str = "", cafe_first: bool = False
+) -> JSONResponse:
     keyword = keyword.strip()[:20]
     if region not in REGIONS or kind not in PLACE_TYPES or tone not in TONES:
         raise HTTPException(status_code=400, detail="조건 값이 올바르지 않습니다.")
-    key = (region, kind, keyword, tone)
+    key = (region, kind, keyword, tone, cafe_first)
     if (hit := cached(key)) is not None:
         return JSONResponse(hit)
     try:
@@ -36,9 +39,15 @@ def places(region: str, kind: str, tone: str = "friendly", keyword: str = "") ->
         logger.warning("장소 데이터 API 실패: %s", error)
         return JSONResponse(status_code=502, content={"items": [], "error": PLACE_ERROR})
 
-    items = items[:MAX_PLACES]
     if not items:
         return JSONResponse({"total": total, "items": []})
+    if cafe_first:
+        # 받아 온 장소 전체의 카페 수로 줄 세운 뒤 상한까지 고른다.
+        add_nearby_cafes(items)
+        items = cafes_first(items)[:MAX_PLACES]
+    else:
+        items = items[:MAX_PLACES]
+        add_nearby_cafes(items)
     notice = add_reasons(items, tone, PLACE_TYPES[kind])
     body = {"total": total, "items": items}
     if notice:

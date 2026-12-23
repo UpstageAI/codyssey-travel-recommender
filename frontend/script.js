@@ -26,7 +26,14 @@ function renderPlaces(items) {
       const reason = document.createElement("p");
       reason.className = place.reason ? "reason" : "reason missing";
       reason.textContent = place.reason || "추천 이유를 불러오지 못했습니다";
-      item.append(name, address, reason);
+      item.append(name, address);
+      if (place.nearby_cafes !== null && place.nearby_cafes !== undefined) {
+        const cafes = document.createElement("span");
+        cafes.className = "cafes";
+        cafes.textContent = `주변 카페 ${place.nearby_cafes}곳(500m)`;
+        item.append(cafes);
+      }
+      item.append(reason);
       return item;
     }),
   );
@@ -80,5 +87,6 @@ if (initial.has("region")) {
     // 말투 단추는 같은 이름의 묶음이라 value 를 넣으면 그 값의 단추가 골라진다.
     if (form.elements[name]) form.elements[name].value = value;
   }
+  form.elements.cafe_first.checked = initial.get("cafe_first") === "true";
   search();
 }

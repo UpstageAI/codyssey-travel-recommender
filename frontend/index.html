@@ -50,6 +50,7 @@
         <label class="inline"><input type="radio" name="tone" value="friendly" checked> 친구처럼 다정하게</label>
         <label class="inline"><input type="radio" name="tone" value="guide"> 안내서처럼 짧게</label>
       </fieldset>
+      <label class="inline"><input type="checkbox" name="cafe_first" value="true"> 근처 카페가 많은 곳 먼저</label>
       <button type="submit">찾기</button>
     </form>
 
@@ -58,7 +59,7 @@
     <p id="notice" class="notice" hidden></p>
     <ul id="results" class="results"></ul>
 
-    <p class="source">장소 정보: 한국관광공사 TourAPI</p>
+    <p class="source">장소 정보: 한국관광공사 TourAPI · 주변 카페 수: 카카오 로컬 API</p>
   </main>
   <script src="/script.js"></script>
 </body>

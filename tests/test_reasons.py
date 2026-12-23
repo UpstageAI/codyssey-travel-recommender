@@ -38,3 +38,11 @@ def test_llm_failure_keeps_the_places(monkeypatch):
     assert add_reasons(places, "friendly", "관광지") == REASON_NOTICE
     assert [p["name"] for p in places] == ["민주공원", "오랑대공원"]
     assert all(p["reason"] is None for p in places)
+
+
+@pytest.mark.parametrize(
+    "content", ['{"reasons": null}', '{"reasons": [{"id": "1", "reason": 3}]}']
+)
+def test_odd_reply_shapes_are_errors_not_crashes(content):
+    with pytest.raises(ReasonError):
+        parse_reasons(content, PLACES)

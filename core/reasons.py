@@ -51,16 +51,16 @@ def build_prompt(template: str, tone: str, kind: str, places: list[dict]) -> str
 
 def parse_reasons(content: str, places: list[dict]) -> dict[str, str]:
     """LLM 응답에서 목록에 있는 id 의 이유만 꺼낸다. 목록에 없는 id 는 버린다."""
+    known = {p["id"] for p in places}
     try:
         rows = json.loads(content)["reasons"]
-    except (json.JSONDecodeError, KeyError, TypeError) as error:
+        return {
+            str(row["id"]): row["reason"].strip()
+            for row in rows
+            if isinstance(row, dict) and str(row.get("id")) in known and row.get("reason")
+        }
+    except (json.JSONDecodeError, KeyError, TypeError, AttributeError) as error:
         raise ReasonError(f"응답을 읽지 못함: {content[:200]}") from error
-    known = {p["id"] for p in places}
-    return {
-        str(row["id"]): row["reason"].strip()
-        for row in rows
-        if isinstance(row, dict) and str(row.get("id")) in known and row.get("reason")
-    }
 
 
 def fetch_reasons(places: list[dict], tone: str, kind: str) -> dict[str, str]:

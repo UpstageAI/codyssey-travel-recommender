@@ -2,10 +2,11 @@
 
 import json
 
+import httpx
 import pytest
 
 import app
-from core import limits, nearby, places
+from core import limits, nearby, places, reasons
 
 
 class FakeResponse:
@@ -83,3 +84,55 @@ def test_wrong_condition_gets_an_error_message():
     assert status == 400
     assert body["items"] == []
     assert "조건 값이 올바르지 않습니다" in body["error"]
+
+
+class FlakyKakao(FakeKakao):
+    """세 번째 요청에서 시간 초과가 난다."""
+
+    calls = 0
+
+    def get(self, _url, params):
+        FlakyKakao.calls += 1
+        if FlakyKakao.calls == 3:
+            raise httpx.ReadTimeout("timed out")
+        return super().get(_url, params)
+
+
+def test_partly_missing_cafe_counts_get_a_notice_and_are_not_reused(services, monkeypatch):
+    FlakyKakao.calls = 0
+    monkeypatch.setattr(nearby.httpx, "Client", FlakyKakao)
+    for cafe_first in (True, False):
+        FlakyKakao.calls = 0
+        _, body = call(tone="friendly", cafe_first=cafe_first)
+        assert "주변 카페 수를 받지 못했습니다" in body["notice"]
+    assert limits._cache == {}
+
+
+class FakeOpenAI:
+    """구조화 출력 꼴로 모든 장소의 이유를 돌려주고 부른 횟수를 센다."""
+
+    calls = 0
+
+    def __init__(self, **_):
+        self.chat = self
+        self.completions = self
+
+    def create(self, messages, **_):
+        FakeOpenAI.calls += 1
+        listing = json.loads(messages[0]["content"].split("장소 목록: ")[1])
+        content = json.dumps({"reasons": [{"id": p["id"], "reason": "좋다."} for p in listing]})
+        message = type("Message", (), {"content": content})
+        return type("Reply", (), {"choices": [type("Choice", (), {"message": message})]})
+
+
+def test_complete_result_is_reused_only_for_the_same_conditions(services, monkeypatch):
+    monkeypatch.setenv("UPSTAGE_API_KEY", "test")
+    monkeypatch.setattr(reasons, "OpenAI", FakeOpenAI)
+    FakeOpenAI.calls = 0
+    first = call(tone="friendly", cafe_first=False)
+    again = call(tone="friendly", cafe_first=False)
+    assert first == again
+    assert "notice" not in first[1]
+    assert FakeOpenAI.calls == 1
+    call(tone="guide", cafe_first=False)
+    assert FakeOpenAI.calls == 2

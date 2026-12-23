@@ -7,7 +7,6 @@ const results = document.getElementById("results");
 
 const PLACE_ERROR = "장소 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.";
 const MISSING_REASON = "추천 이유를 불러오지 못했습니다";
-let latestSearch = 0; // 늦게 온 앞 검색의 응답이 뒤 검색 결과를 덮지 않게 한다
 
 function showMessage(text) {
   message.textContent = text;
@@ -49,9 +48,8 @@ function renderPlaces(items) {
 }
 
 async function search() {
-  const searchId = ++latestSearch;
   const params = new URLSearchParams(new FormData(form));
-  // 응답을 기다리는 사이 조건을 바꿔도 제목이 요청한 조건과 맞게, 보내기 전에 정한다.
+  // 응답을 기다리는 사이 조건을 바꿔도 제목이 요청한 조건과 맞게 보내기 전에 정하고, 검색 중에는 단추를 막는다.
   const keyword = form.elements.keyword.value.trim();
   const condition = `${selectedLabel("region")} ${selectedLabel("kind")}${keyword ? ` '${keyword}'` : ""}`;
   // 조건을 주소에 남겨 같은 검색을 새로 고침이나 링크로 다시 열 수 있게 한다.
@@ -65,7 +63,6 @@ async function search() {
   try {
     const response = await fetch(`/api/places?${params}`);
     const data = await response.json();
-    if (searchId !== latestSearch) return;
     if (!response.ok) {
       showMessage(data.error || PLACE_ERROR);
       return;
@@ -81,9 +78,9 @@ async function search() {
     notice.hidden = !data.notice;
     renderPlaces(data.items);
   } catch {
-    if (searchId === latestSearch) showMessage(PLACE_ERROR);
+    showMessage(PLACE_ERROR);
   } finally {
-    if (searchId === latestSearch) button.disabled = false;
+    button.disabled = false;
   }
 }
 
@@ -112,7 +109,8 @@ async function start() {
     if (initial.has(name)) form.elements[name].value = initial.get(name);
   }
   form.elements.cafe_first.checked = initial.get("cafe_first") === "true";
-  search();
+  // 없는 지역 코드가 든 주소면 브라우저가 필수 칸을 짚어 준다.
+  form.requestSubmit();
 }
 
 form.addEventListener("submit", (event) => {

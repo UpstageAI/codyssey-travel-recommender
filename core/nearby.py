@@ -10,14 +10,17 @@ RADIUS_M = 500
 logger = logging.getLogger(__name__)
 
 
-def add_nearby_cafes(places: list[dict]) -> None:
-    """장소마다 반경 500m 안 카페 수(nearby_cafes)를 채운다. 못 받으면 None."""
+def add_nearby_cafes(places: list[dict]) -> bool:
+    """장소마다 반경 500m 안 카페 수(nearby_cafes)를 채운다. 못 받으면 None.
+
+    모든 장소의 카페 수를 받았으면 True, 하나라도 못 받았으면 False.
+    """
     key = os.environ.get("KAKAO_REST_API_KEY")
     for place in places:
         place["nearby_cafes"] = None
     if not key:
         logger.warning("환경변수 KAKAO_REST_API_KEY 가 비어 있어 주변 카페 수를 건너뜀")
-        return
+        return False
     with httpx.Client(headers={"Authorization": f"KakaoAK {key}"}, timeout=5) as client:
         for place in places:
             if not place.get("x") or not place.get("y"):
@@ -36,13 +39,14 @@ def add_nearby_cafes(places: list[dict]) -> None:
             except httpx.TransportError as error:
                 # 시간 초과 · 연결 실패는 남은 장소도 같을 것이라 더 부르지 않는다.
                 logger.warning("카카오 로컬 API 연결 실패, 카페 수를 건너뜀: %s", error)
-                return
+                return False
             except httpx.HTTPStatusError as error:
                 logger.warning("카카오 로컬 API 실패: %s", error)
                 if error.response.status_code in (401, 403):  # 키 문제는 다시 불러도 같다
-                    return
+                    return False
             except (ValueError, KeyError) as error:
                 logger.warning("카카오 로컬 API 응답을 읽지 못함: %s", error)
+    return all(place["nearby_cafes"] is not None for place in places)
 
 
 def cafes_first(places: list[dict]) -> list[dict]:

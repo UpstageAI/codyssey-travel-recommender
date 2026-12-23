@@ -7,6 +7,8 @@ from pathlib import Path
 
 from openai import OpenAI, OpenAIError
 
+from core.limits import take_llm_call
+
 MODEL = "solar-pro4"
 PROMPT_FILE = Path(__file__).resolve().parent.parent / "prompts" / "reason.txt"
 TONES = {
@@ -63,6 +65,8 @@ def fetch_reasons(places: list[dict], tone: str, kind: str) -> dict[str, str]:
     key = os.environ.get("UPSTAGE_API_KEY")
     if not key:
         raise ReasonError("환경변수 UPSTAGE_API_KEY 가 비어 있다")
+    if not take_llm_call():
+        raise ReasonError("오늘 LLM 호출 상한을 다 씀")
     client = OpenAI(api_key=key, base_url="https://api.upstage.ai/v1", timeout=30, max_retries=1)
     prompt = build_prompt(PROMPT_FILE.read_text(encoding="utf-8"), tone, kind, places)
     try:

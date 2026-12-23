@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 
+from core.limits import cached, remember
 from core.places import PLACE_TYPES, REGIONS, PlaceApiError, fetch_places
 from core.reasons import TONES, add_reasons
 
@@ -26,6 +27,9 @@ def places(region: str, kind: str, tone: str = "friendly", keyword: str = "") ->
     keyword = keyword.strip()[:20]
     if region not in REGIONS or kind not in PLACE_TYPES or tone not in TONES:
         raise HTTPException(status_code=400, detail="조건 값이 올바르지 않습니다.")
+    key = (region, kind, keyword, tone)
+    if (hit := cached(key)) is not None:
+        return JSONResponse(hit)
     try:
         total, items = fetch_places(region, kind, keyword)
     except PlaceApiError as error:
@@ -39,6 +43,8 @@ def places(region: str, kind: str, tone: str = "friendly", keyword: str = "") ->
     body = {"total": total, "items": items}
     if notice:
         body["notice"] = notice
+    else:
+        remember(key, body)  # 이유까지 다 받은 결과만 다시 쓴다
     return JSONResponse(body)
 
 

@@ -46,3 +46,8 @@ def test_llm_failure_keeps_the_places(monkeypatch):
 def test_odd_reply_shapes_are_errors_not_crashes(content):
     with pytest.raises(ReasonError):
         parse_reasons(content, PLACES)
+
+
+def test_blank_reason_counts_as_missing():
+    content = json.dumps({"reasons": [{"id": "1", "reason": "  "}, {"id": "2", "reason": "좋다."}]})
+    assert parse_reasons(content, PLACES) == {"2": "좋다."}

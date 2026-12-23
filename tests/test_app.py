@@ -99,7 +99,6 @@ class FlakyKakao(FakeKakao):
 
 
 def test_partly_missing_cafe_counts_get_a_notice_and_are_not_reused(services, monkeypatch):
-    FlakyKakao.calls = 0
     monkeypatch.setattr(nearby.httpx, "Client", FlakyKakao)
     for cafe_first in (True, False):
         FlakyKakao.calls = 0

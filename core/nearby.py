@@ -46,7 +46,10 @@ def add_nearby_cafes(places: list[dict]) -> bool:
                     return False
             except (ValueError, KeyError) as error:
                 logger.warning("카카오 로컬 API 응답을 읽지 못함: %s", error)
-    return all(place["nearby_cafes"] is not None for place in places)
+    # 좌표가 없는 장소는 물어볼 수 없어 실패로 세지 않는다.
+    return all(
+        place["nearby_cafes"] is not None for place in places if place.get("x") and place.get("y")
+    )
 
 
 def cafes_first(places: list[dict]) -> list[dict]:

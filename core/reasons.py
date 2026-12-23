@@ -54,11 +54,12 @@ def parse_reasons(content: str, places: list[dict]) -> dict[str, str]:
     known = {p["id"] for p in places}
     try:
         rows = json.loads(content)["reasons"]
-        return {
+        reasons = {
             str(row["id"]): row["reason"].strip()
             for row in rows
             if isinstance(row, dict) and str(row.get("id")) in known and row.get("reason")
         }
+        return {place_id: reason for place_id, reason in reasons.items() if reason}
     except (json.JSONDecodeError, KeyError, TypeError, AttributeError) as error:
         raise ReasonError(f"응답을 읽지 못함: {content[:200]}") from error
 
@@ -69,7 +70,7 @@ def fetch_reasons(places: list[dict], tone: str, kind: str) -> dict[str, str]:
         raise ReasonError("환경변수 UPSTAGE_API_KEY 가 비어 있다")
     if not take_call("llm"):
         raise ReasonError("오늘 LLM 호출 상한을 다 씀")
-    client = OpenAI(api_key=key, base_url="https://api.upstage.ai/v1", timeout=30, max_retries=1)
+    client = OpenAI(api_key=key, base_url="https://api.upstage.ai/v1", timeout=30, max_retries=0)
     prompt = build_prompt(PROMPT_FILE.read_text(encoding="utf-8"), tone, kind, places)
     try:
         response = client.chat.completions.create(

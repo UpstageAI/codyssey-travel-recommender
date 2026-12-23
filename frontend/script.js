@@ -30,7 +30,7 @@ function renderPlaces(items) {
       address.className = "address";
       address.textContent = place.address;
       item.append(name, address);
-      if (place.nearby_cafes !== null && place.nearby_cafes !== undefined) {
+      if (place.nearby_cafes != null) {
         const cafes = document.createElement("span");
         cafes.className = "cafes";
         cafes.textContent = `주변 카페 ${place.nearby_cafes}곳(500m)`;
@@ -72,7 +72,8 @@ async function search() {
       return;
     }
     showMessage("");
-    summary.textContent = `${condition} ${data.total}곳 가운데 ${data.items.length}곳`;
+    // 받아 오는 것은 최근 수정된 20곳까지라 카페 순서도 그 안에서 정한다.
+    summary.textContent = `${condition} ${data.total}곳 가운데 최근 수정된 곳에서 ${data.items.length}곳`;
     summary.hidden = false;
     notice.textContent = data.notice || "";
     notice.hidden = !data.notice;

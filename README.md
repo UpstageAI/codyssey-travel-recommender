@@ -36,9 +36,9 @@
 
 배포 주소는 누구나 열 수 있어서 외부 API 와 LLM 호출 수를 묶어 두었다(`core/limits.py`).
 
-- 같은 조건의 결과(추천 이유까지 다 받은 것)는 10분 동안 서버 메모리에 두고 다시 쓴다.
-- LLM 호출은 서버 인스턴스 하나에 하루 200회까지다. 넘으면 장소 목록만 보이고 추천 이유 칸에 안내가 나온다.
-- 두 값 모두 서버 인스턴스의 메모리에 있어서, Vercel 이 인스턴스를 여럿 띄우면 상한도 인스턴스마다 따로 센다.
+- 같은 조건의 결과(안내 없이 다 받은 것)는 10분 동안 서버 메모리에 두고 다시 쓴다. 프롬프트를 고친 뒤 바로 확인하려면 서버를 다시 띄운다.
+- 하루 상한은 서버 인스턴스 하나에 TourAPI 800회, LLM 200회다. TourAPI 상한을 넘으면 장소 실패 안내가, LLM 상한을 넘으면 장소 목록과 "추천 이유를 불러오지 못했습니다" 안내가 나온다.
+- 값이 서버 인스턴스의 메모리에 있어서, Vercel 이 인스턴스를 여럿 띄우면 상한도 인스턴스마다 따로 센다.
 
 ## 요청이 흐르는 길
 
@@ -55,13 +55,13 @@ flowchart LR
 
 ## 배포
 
-Vercel(Hobby)에 FastAPI 앱으로 올린다. `app.py` 의 `app` 을 Vercel 이 찾고, `app.frontend("/", directory="frontend")` 로 화면 파일을 같은 주소에서 낸다.
+Vercel(Hobby)에 FastAPI 앱으로 올렸다. `app.py` 의 `app` 을 Vercel 이 찾고, `app.frontend("/", directory="frontend")` 로 화면 파일을 같은 주소에서 낸다.
 
-1. Vercel 에서 Add New → Project → 이 GitHub 저장소를 Import 한다. 프레임워크는 FastAPI 로 잡힌다.
-2. Settings → Environment Variables 에 위 세 이름을 넣는다.
-3. Deploy. 그 뒤로는 `main` 에 커밋을 올리면 Vercel 이 다시 배포한다.
+1. `npx vercel@latest link` 로 Vercel 프로젝트를 만들고 이 폴더와 잇는다. 프레임워크는 FastAPI 로 잡힌다.
+2. `npx vercel@latest env add <이름> production` 으로 위 세 이름을 넣는다(대시보드 Settings → Environment Variables 도 같다).
+3. `npx vercel@latest deploy --prod` 로 배포한다.
 
-터미널에서 하려면 `npx vercel@latest link`, `npx vercel@latest env add <이름> production`, `npx vercel@latest deploy --prod` 순서다.
+GitHub 저장소를 Vercel 에 연결해 `main` 에 올릴 때마다 배포되게 하는 것은 아직 못 했다. Vercel 계정의 GitHub 연결이 무효라 계정 본인 확인을 다시 해야 한다(제작 검증 기록 막힌 지점 1). 연결이 되면 대시보드 Settings → Git 에서 이 저장소를 고른다.
 
 ## 내 컴퓨터에서 실행
 
@@ -69,6 +69,7 @@ Vercel(Hobby)에 FastAPI 앱으로 올린다. `app.py` 의 `app` 을 Vercel 이 
 - 새 Ubuntu 22.04 에서 준비: `apt-get update && apt-get install -y curl git` (root 가 아니면 앞에 `sudo`)
 - uv 설치: `curl -LsSf https://astral.sh/uv/install.sh | sh` 뒤 `source $HOME/.local/bin/env`. 첫 `uv sync` 가 `.python-version` 의 Python 3.12 를 내려받는다
 - 아래 명령은 모두 이 저장소 맨 위 폴더에서 친다
+- `requirements.txt` 는 `uv.lock` 에서 `uv export` 로 만든 같은 목록이다(pip 로 설치하거나 다른 배포 서비스에 올릴 때 씀)
 
 uv:
 
@@ -95,11 +96,11 @@ uvicorn app:app --port 8080
 | 경로 | 내용 |
 | --- | --- |
 | `frontend/index.html` · `style.css` · `script.js` | 화면. 조건 입력, 기다림 · 0건 · 실패 안내, 결과 목록 |
-| `app.py` | 서버. `/api/ping` · `/api/places`, 장소 수 상한(8곳), 화면 파일 내기 |
+| `app.py` | 서버. `/api/ping` · `/api/options` · `/api/places`, 장소 수 상한(8곳), 화면 파일 내기 |
 | `core/places.py` | TourAPI 호출과 응답 해석(실패 · 0건 판정) |
 | `core/reasons.py` | 프롬프트 파일 읽기, LLM 한 번 호출, 실패 때 목록 유지 |
 | `core/nearby.py` | 카카오 로컬 API 로 주변 카페 수 세기, 카페 많은 순 정렬 |
-| `core/limits.py` | 결과 다시 쓰기(10분)와 LLM 하루 상한 |
+| `core/limits.py` | 결과 다시 쓰기(10분)와 TourAPI · LLM 하루 상한 |
 | `prompts/reason.txt` | 추천 이유 프롬프트(`{tone}` · `{kind}` · `{places}` 자리) |
 | `tests/` | 핵심 로직 시험 |
 | `docs/screens/` | 화면 캡처 |
@@ -109,12 +110,7 @@ uvicorn app:app --port 8080
 
 ```bash
 uv run pytest -q
-```
-
-```text
-$ uv run pytest -q
-................                                                         [100%]
-16 passed in 0.39s
+uvx ruff check .   # 코드 검사(설정은 pyproject.toml)
 ```
 
 ## 데이터 출처

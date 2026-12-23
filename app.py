@@ -10,7 +10,10 @@ from core.places import PLACE_TYPES, REGIONS, PlaceApiError, fetch_places
 from core.reasons import TONES, add_reasons
 
 load_dotenv()  # 내 컴퓨터에서는 .env 에서, 배포에서는 Vercel 환경변수에서 키를 읽는다
-logger = logging.getLogger("today-where")
+logger = logging.getLogger(__name__)
+# httpx 는 INFO 로그에 요청 주소 전체를 남긴다. TourAPI 는 키를 주소(serviceKey=)에 실어 보내서
+# 그대로 두면 Vercel 런타임 로그에 키가 찍힌다.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 app = FastAPI(title="오늘 어디 가지")
 

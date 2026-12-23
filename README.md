@@ -44,14 +44,14 @@
 
 ```mermaid
 flowchart LR
-  B["브라우저<br>frontend/script.js"] -- "GET /api/places" --> S["서버 app.py"]
+  B["브라우저<br>frontend/script.js"] -- "GET /api/options · /api/places" --> S["서버 app.py"]
   S -- "키를 붙여 호출" --> T["TourAPI<br>core/places.py"]
   S -- "키를 붙여 호출" --> K["카카오 로컬<br>core/nearby.py"]
   S -- "장소 목록 한 번에" --> L["Solar LLM<br>core/reasons.py + prompts/reason.txt"]
   S -- "JSON(items · notice · error)" --> B
 ```
 
-화면 코드는 같은 주소의 `/api/places` 만 부른다. 외부 API 주소와 키는 서버 코드에만 있다.
+화면 코드는 같은 주소의 `/api/` 경로(`/api/options` · `/api/places`)만 부른다. 외부 API 주소와 키는 서버 코드에만 있다.
 
 ## 배포
 
@@ -60,6 +60,8 @@ Vercel(Hobby)에 FastAPI 앱으로 올렸다. `app.py` 의 `app` 을 Vercel 이 
 1. `npx vercel@latest link` 로 Vercel 프로젝트를 만들고 이 폴더와 잇는다. 프레임워크는 FastAPI 로 잡힌다.
 2. `npx vercel@latest env add <이름> production` 으로 위 세 이름을 넣는다(대시보드 Settings → Environment Variables 도 같다).
 3. `npx vercel@latest deploy --prod` 로 배포한다.
+
+이 저장소는 커밋 작성자 메일(GitHub noreply)이 Vercel 계정과 이어지지 않아 3번이 막혀(`TEAM_ACCESS_REQUIRED`), 커밋한 파일만 꺼낸 사본(`git archive HEAD`)을 같은 프로젝트에 배포했다(제작 검증 기록 막힌 지점 2).
 
 GitHub 저장소를 Vercel 에 연결해 `main` 에 올릴 때마다 배포되게 하는 것은 아직 못 했다. Vercel 계정의 GitHub 연결이 무효라 계정 본인 확인을 다시 해야 한다(제작 검증 기록 막힌 지점 1). 연결이 되면 대시보드 Settings → Git 에서 이 저장소를 고른다.
 

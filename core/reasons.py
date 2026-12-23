@@ -82,9 +82,10 @@ def fetch_reasons(places: list[dict], tone: str, kind: str) -> dict[str, str]:
                 "json_schema": {"name": "reasons", "strict": True, "schema": REASON_SCHEMA},
             },
         )
-    except OpenAIError as error:
+        content = response.choices[0].message.content or ""
+    except (OpenAIError, IndexError, AttributeError) as error:
         raise ReasonError(str(error)) from error
-    return parse_reasons(response.choices[0].message.content or "", places)
+    return parse_reasons(content, places)
 
 
 def add_reasons(places: list[dict], tone: str, kind: str) -> str | None:

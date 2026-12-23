@@ -1,6 +1,7 @@
 """/api/places 를 바깥 API(httpx) 자리만 바꿔 끝까지 돌린다."""
 
 import json
+import re
 
 import httpx
 import pytest
@@ -99,11 +100,14 @@ class FlakyKakao(FakeKakao):
 
 
 def test_partly_missing_cafe_counts_get_a_notice_and_are_not_reused(services, monkeypatch):
+    monkeypatch.setenv("UPSTAGE_API_KEY", "test")
+    monkeypatch.setattr(reasons, "OpenAI", FakeOpenAI)  # 이유는 모두 받아 카페 안내만 남게 한다
     monkeypatch.setattr(nearby.httpx, "Client", FlakyKakao)
     for cafe_first in (True, False):
         FlakyKakao.calls = 0
         _, body = call(tone="friendly", cafe_first=cafe_first)
-        assert "주변 카페 수를 받지 못했습니다" in body["notice"]
+        assert body["notice"].startswith("일부 장소의 주변 카페 수를 받지 못했습니다.")
+        assert ("카페 순서" in body["notice"]) is cafe_first
     assert limits._cache == {}
 
 
@@ -118,8 +122,8 @@ class FakeOpenAI:
 
     def create(self, messages, **_):
         FakeOpenAI.calls += 1
-        listing = json.loads(messages[0]["content"].split("장소 목록: ")[1])
-        content = json.dumps({"reasons": [{"id": p["id"], "reason": "좋다."} for p in listing]})
+        ids = re.findall(r'"id": "([^"]+)"', messages[0]["content"])
+        content = json.dumps({"reasons": [{"id": i, "reason": "좋다."} for i in ids]})
         message = type("Message", (), {"content": content})
         return type("Reply", (), {"choices": [type("Choice", (), {"message": message})]})
 

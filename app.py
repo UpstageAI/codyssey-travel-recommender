@@ -20,7 +20,7 @@ app = FastAPI(title="오늘 어디 가지")
 MAX_PLACES = 8  # 화면과 LLM 에 쓰는 장소 수의 상한
 PLACE_ERROR = "장소 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요."
 INPUT_ERROR = "조건 값이 올바르지 않습니다. 지역과 장소 종류를 다시 골라 주세요."
-CAFE_NOTICE = "일부 장소의 주변 카페 수를 받지 못했습니다. 카페 순서가 정확하지 않을 수 있습니다."
+CAFE_ORDER_NOTICE = "카페 순서가 정확하지 않을 수 있습니다."
 
 
 @app.get("/api/ping")
@@ -64,7 +64,10 @@ def places(
         items = items[:MAX_PLACES]
         complete = add_nearby_cafes(items)
     if not complete:
-        notices.append(CAFE_NOTICE)
+        missing_all = all(place["nearby_cafes"] is None for place in items)
+        notices.append(f"{'' if missing_all else '일부 장소의 '}주변 카페 수를 받지 못했습니다.")
+        if cafe_first:
+            notices.append(CAFE_ORDER_NOTICE)
     if reason_notice := add_reasons(items, tone, PLACE_TYPES[kind]):
         notices.append(reason_notice)
     body = {"total": total, "items": items}

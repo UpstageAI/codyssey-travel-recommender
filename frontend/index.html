@@ -45,11 +45,17 @@
       <label>이름에 든 말(선택)
         <input name="keyword" maxlength="20" placeholder="예: 공원, 시장">
       </label>
+      <fieldset>
+        <legend>추천 이유 말투</legend>
+        <label class="inline"><input type="radio" name="tone" value="friendly" checked> 친구처럼 다정하게</label>
+        <label class="inline"><input type="radio" name="tone" value="guide"> 안내서처럼 짧게</label>
+      </fieldset>
       <button type="submit">찾기</button>
     </form>
 
     <p id="message" class="message" hidden></p>
     <p id="summary" class="summary" hidden></p>
+    <p id="notice" class="notice" hidden></p>
     <ul id="results" class="results"></ul>
 
     <p class="source">장소 정보: 한국관광공사 TourAPI</p>

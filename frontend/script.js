@@ -2,6 +2,7 @@ const form = document.getElementById("search-form");
 const message = document.getElementById("message");
 const summary = document.getElementById("summary");
 const results = document.getElementById("results");
+const notice = document.getElementById("notice");
 
 function showMessage(text) {
   message.textContent = text;
@@ -22,7 +23,10 @@ function renderPlaces(items) {
       const address = document.createElement("span");
       address.className = "address";
       address.textContent = place.address;
-      item.append(name, address);
+      const reason = document.createElement("p");
+      reason.className = place.reason ? "reason" : "reason missing";
+      reason.textContent = place.reason || "추천 이유를 불러오지 못했습니다";
+      item.append(name, address, reason);
       return item;
     }),
   );
@@ -34,6 +38,7 @@ async function search() {
   history.replaceState(null, "", `?${params}`);
   results.replaceChildren();
   summary.hidden = true;
+  notice.hidden = true;
   showMessage("불러오는 중입니다");
 
   let data;
@@ -58,6 +63,8 @@ async function search() {
   showMessage("");
   summary.textContent = `${condition} ${data.total}곳 가운데 ${data.items.length}곳`;
   summary.hidden = false;
+  notice.textContent = data.notice || "";
+  notice.hidden = !data.notice;
   renderPlaces(data.items);
 }
 
@@ -70,6 +77,7 @@ form.addEventListener("submit", (event) => {
 const initial = new URLSearchParams(location.search);
 if (initial.has("region")) {
   for (const [name, value] of initial) {
+    // 말투 단추는 같은 이름의 묶음이라 value 를 넣으면 그 값의 단추가 골라진다.
     if (form.elements[name]) form.elements[name].value = value;
   }
   search();

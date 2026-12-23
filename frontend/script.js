@@ -1,10 +1,76 @@
-const serverStatus = document.getElementById("server-status");
+const form = document.getElementById("search-form");
+const message = document.getElementById("message");
+const summary = document.getElementById("summary");
+const results = document.getElementById("results");
 
-fetch("/api/ping")
-  .then((response) => response.json())
-  .then((data) => {
-    serverStatus.textContent = `서버 연결: ${data.status}`;
-  })
-  .catch(() => {
-    serverStatus.textContent = "서버에 연결하지 못했습니다.";
-  });
+function showMessage(text) {
+  message.textContent = text;
+  message.hidden = !text;
+}
+
+function selectedLabel(name) {
+  const select = form.elements[name];
+  return select.options[select.selectedIndex].text;
+}
+
+function renderPlaces(items) {
+  results.replaceChildren(
+    ...items.map((place) => {
+      const item = document.createElement("li");
+      const name = document.createElement("strong");
+      name.textContent = place.name;
+      const address = document.createElement("span");
+      address.className = "address";
+      address.textContent = place.address;
+      item.append(name, address);
+      return item;
+    }),
+  );
+}
+
+async function search() {
+  const params = new URLSearchParams(new FormData(form));
+  // 조건을 주소에 남겨 같은 검색을 새로 고침이나 링크로 다시 열 수 있게 한다.
+  history.replaceState(null, "", `?${params}`);
+  results.replaceChildren();
+  summary.hidden = true;
+  showMessage("불러오는 중입니다");
+
+  let data;
+  try {
+    const response = await fetch(`/api/places?${params}`);
+    data = await response.json();
+    if (!response.ok) {
+      showMessage(data.error || "장소 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+      return;
+    }
+  } catch {
+    showMessage("장소 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+    return;
+  }
+
+  const keyword = form.elements.keyword.value.trim();
+  const condition = `${selectedLabel("region")} ${selectedLabel("kind")}${keyword ? ` '${keyword}'` : ""}`;
+  if (data.items.length === 0) {
+    showMessage(`${condition}에 맞는 장소가 없습니다. 다른 조건을 선택해 보세요.`);
+    return;
+  }
+  showMessage("");
+  summary.textContent = `${condition} ${data.total}곳 가운데 ${data.items.length}곳`;
+  summary.hidden = false;
+  renderPlaces(data.items);
+}
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  search();
+});
+
+// 주소에 조건이 있으면 그 조건으로 바로 찾는다.
+const initial = new URLSearchParams(location.search);
+if (initial.has("region")) {
+  for (const [name, value] of initial) {
+    if (form.elements[name]) form.elements[name].value = value;
+  }
+  search();
+}

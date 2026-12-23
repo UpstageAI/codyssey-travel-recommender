@@ -35,7 +35,7 @@ def places(region: str, kind: str, tone: str = "friendly", keyword: str = "") ->
     items = items[:MAX_PLACES]
     if not items:
         return JSONResponse({"total": total, "items": []})
-    notice = add_reasons(items, tone)
+    notice = add_reasons(items, tone, PLACE_TYPES[kind])
     body = {"total": total, "items": items}
     if notice:
         body["notice"] = notice

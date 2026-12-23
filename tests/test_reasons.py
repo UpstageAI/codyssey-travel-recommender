@@ -11,8 +11,11 @@ PLACES = [
 
 
 def test_prompt_gets_tone_and_whole_list():
-    prompt = build_prompt("말투: {tone}\n장소 목록: {places}", "guide", PLACES)
+    prompt = build_prompt(
+        "말투: {tone} 종류: {kind}\n장소 목록: {places}", "guide", "관광지", PLACES
+    )
     assert "여행 안내서처럼" in prompt
+    assert "종류: 관광지" in prompt
     assert json.loads(prompt.split("장소 목록: ")[1]) == PLACES
 
 
@@ -31,6 +34,6 @@ def test_non_json_reply_is_an_error():
 def test_llm_failure_keeps_the_places(monkeypatch):
     monkeypatch.delenv("UPSTAGE_API_KEY", raising=False)
     places = [dict(p) for p in PLACES]
-    assert add_reasons(places, "friendly") == REASON_NOTICE
+    assert add_reasons(places, "friendly", "관광지") == REASON_NOTICE
     assert [p["name"] for p in places] == ["민주공원", "오랑대공원"]
     assert all(p["reason"] is None for p in places)

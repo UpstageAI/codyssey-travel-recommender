@@ -35,11 +35,13 @@ class ReasonError(Exception):
     """LLM 호출이 실패했거나 응답에서 추천 이유를 읽지 못했을 때."""
 
 
-def build_prompt(template: str, tone: str, places: list[dict]) -> str:
+def build_prompt(template: str, tone: str, kind: str, places: list[dict]) -> str:
     listing = [{"id": p["id"], "name": p["name"], "address": p["address"]} for p in places]
     # 템플릿 안의 다른 중괄호를 건드리지 않게 format 대신 자리 이름만 바꾼다.
-    return template.replace("{tone}", TONES[tone]).replace(
-        "{places}", json.dumps(listing, ensure_ascii=False)
+    return (
+        template.replace("{tone}", TONES[tone])
+        .replace("{kind}", kind)
+        .replace("{places}", json.dumps(listing, ensure_ascii=False))
     )
 
 
@@ -57,12 +59,12 @@ def parse_reasons(content: str, places: list[dict]) -> dict[str, str]:
     }
 
 
-def fetch_reasons(places: list[dict], tone: str) -> dict[str, str]:
+def fetch_reasons(places: list[dict], tone: str, kind: str) -> dict[str, str]:
     key = os.environ.get("UPSTAGE_API_KEY")
     if not key:
         raise ReasonError("환경변수 UPSTAGE_API_KEY 가 비어 있다")
     client = OpenAI(api_key=key, base_url="https://api.upstage.ai/v1", timeout=30, max_retries=1)
-    prompt = build_prompt(PROMPT_FILE.read_text(encoding="utf-8"), tone, places)
+    prompt = build_prompt(PROMPT_FILE.read_text(encoding="utf-8"), tone, kind, places)
     try:
         response = client.chat.completions.create(
             model=MODEL,
@@ -82,13 +84,13 @@ REASON_NOTICE = "추천 이유를 불러오지 못했습니다. 장소 목록은
 PARTIAL_NOTICE = "일부 장소의 추천 이유를 불러오지 못했습니다."
 
 
-def add_reasons(places: list[dict], tone: str) -> str | None:
+def add_reasons(places: list[dict], tone: str, kind: str) -> str | None:
     """장소마다 reason 을 채우고 화면에 보일 안내를 돌려준다.
 
     LLM 호출이 실패해도 장소 목록은 그대로 두고 reason 만 None 으로 남긴다.
     """
     try:
-        reasons = fetch_reasons(places, tone)
+        reasons = fetch_reasons(places, tone, kind)
     except ReasonError as error:
         logger.warning("LLM 호출 실패: %s", error)
         reasons = {}

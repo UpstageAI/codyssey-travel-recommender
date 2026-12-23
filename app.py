@@ -1,7 +1,7 @@
 import logging
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
 from core.limits import cached, remember
@@ -19,11 +19,22 @@ app = FastAPI(title="오늘 어디 가지")
 
 MAX_PLACES = 8  # 화면과 LLM 에 쓰는 장소 수의 상한
 PLACE_ERROR = "장소 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요."
+INPUT_ERROR = "조건 값이 올바르지 않습니다. 지역과 장소 종류를 다시 골라 주세요."
+CAFE_NOTICE = "주변 카페 수를 받지 못해 카페 순서를 적용하지 못했습니다."
 
 
 @app.get("/api/ping")
 def ping() -> dict:
     return {"status": "ok"}
+
+
+@app.get("/api/options")
+def options() -> dict:
+    """화면의 지역 · 장소 종류 목록. 서버가 검사하는 표와 같은 표를 내려준다."""
+    return {
+        "regions": [{"code": code, "name": name} for code, name in REGIONS.items()],
+        "kinds": [{"code": code, "name": name} for code, name in PLACE_TYPES.items()],
+    }
 
 
 @app.get("/api/places")
@@ -32,7 +43,7 @@ def places(
 ) -> JSONResponse:
     keyword = keyword.strip()[:20]
     if region not in REGIONS or kind not in PLACE_TYPES or tone not in TONES:
-        raise HTTPException(status_code=400, detail="조건 값이 올바르지 않습니다.")
+        return JSONResponse(status_code=400, content={"items": [], "error": INPUT_ERROR})
     key = (region, kind, keyword, tone, cafe_first)
     if (hit := cached(key)) is not None:
         return JSONResponse(hit)
@@ -44,19 +55,23 @@ def places(
 
     if not items:
         return JSONResponse({"total": total, "items": []})
+    notices = []
     if cafe_first:
         # 받아 온 장소 전체의 카페 수로 줄 세운 뒤 상한까지 고른다.
         add_nearby_cafes(items)
+        if all(place["nearby_cafes"] is None for place in items):
+            notices.append(CAFE_NOTICE)
         items = cafes_first(items)[:MAX_PLACES]
     else:
         items = items[:MAX_PLACES]
         add_nearby_cafes(items)
-    notice = add_reasons(items, tone, PLACE_TYPES[kind])
+    if reason_notice := add_reasons(items, tone, PLACE_TYPES[kind]):
+        notices.append(reason_notice)
     body = {"total": total, "items": items}
-    if notice:
-        body["notice"] = notice
+    if notices:
+        body["notice"] = " ".join(notices)
     else:
-        remember(key, body)  # 이유까지 다 받은 결과만 다시 쓴다
+        remember(key, body)  # 안내 없이 다 받은 결과만 다시 쓴다
     return JSONResponse(body)
 
 

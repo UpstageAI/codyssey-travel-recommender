@@ -92,7 +92,7 @@ button {
 .source {
   margin-top: 32px;
   color: #8c959f;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 fieldset {
@@ -129,5 +129,5 @@ fieldset {
   padding: 1px 6px;
   background: #ddf4ff;
   border-radius: 10px;
-  font-size: 12px;
+  font-size: 14px;
 }

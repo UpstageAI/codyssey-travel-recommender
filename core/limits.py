@@ -4,34 +4,33 @@
 상한도 인스턴스마다 따로 센다.
 """
 
-import copy
 import time
 from datetime import date
 
 CACHE_SECONDS = 600  # 같은 조건의 결과를 다시 쓰는 시간
-DAILY_LLM_LIMIT = 200  # 인스턴스 하나가 하루에 LLM 을 부르는 최대 횟수
+DAILY_LIMITS = {"tourapi": 800, "llm": 200}  # 인스턴스 하나가 하루에 부르는 최대 횟수
 
 _cache: dict[tuple, tuple[float, dict]] = {}
-_llm_usage = {"day": date.today(), "count": 0}
+_usage = {"day": date.today(), "counts": dict.fromkeys(DAILY_LIMITS, 0)}
 
 
 def cached(key: tuple) -> dict | None:
     hit = _cache.get(key)
     if hit and time.monotonic() - hit[0] < CACHE_SECONDS:
-        return copy.deepcopy(hit[1])
+        return hit[1]
     return None
 
 
 def remember(key: tuple, value: dict) -> None:
-    _cache[key] = (time.monotonic(), copy.deepcopy(value))
+    _cache[key] = (time.monotonic(), value)
 
 
-def take_llm_call() -> bool:
+def take_call(name: str) -> bool:
     """오늘 상한 안이면 한 번을 쓰고 True, 다 썼으면 False."""
     today = date.today()
-    if _llm_usage["day"] != today:
-        _llm_usage.update(day=today, count=0)
-    if _llm_usage["count"] >= DAILY_LLM_LIMIT:
+    if _usage["day"] != today:
+        _usage.update(day=today, counts=dict.fromkeys(DAILY_LIMITS, 0))
+    if _usage["counts"][name] >= DAILY_LIMITS[name]:
         return False
-    _llm_usage["count"] += 1
+    _usage["counts"][name] += 1
     return True

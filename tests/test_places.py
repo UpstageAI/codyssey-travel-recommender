@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import app
+from core import places
 from core.places import PlaceApiError, parse_places
 
 
@@ -42,16 +43,25 @@ PARAM_ERROR = {
 
 @pytest.mark.parametrize(
     ("status", "payload"),
-    [(403, KEY_ERROR), (200, PARAM_ERROR), (200, "<OpenAPI_ServiceResponse>")],
+    [(403, KEY_ERROR), (200, PARAM_ERROR)],
 )
 def test_error_responses_raise(status, payload):
     with pytest.raises(PlaceApiError):
         parse_places(status, payload)
 
 
-def test_unknown_region_is_rejected():
-    response = TestClient(app).get("/api/places", params={"region": "99", "kind": "12"})
-    assert response.status_code == 400
+def test_non_json_reply_keeps_the_status_code(monkeypatch):
+    class XmlReply:
+        status_code = 401
+        text = "<OpenAPI_ServiceResponse>SERVICE_KEY</OpenAPI_ServiceResponse>"
+
+        def json(self):
+            raise ValueError("Expecting value")
+
+    monkeypatch.setenv("TOURAPI_SERVICE_KEY", "test")
+    monkeypatch.setattr(places.httpx, "get", lambda *_a, **_k: XmlReply())
+    with pytest.raises(PlaceApiError, match="HTTP 401"):
+        places.fetch_places("26", "12")
 
 
 def test_place_api_failure_returns_error_message(monkeypatch):

@@ -7,7 +7,7 @@ import httpx
 
 CATEGORY_URL = "https://dapi.kakao.com/v2/local/search/category.json"
 RADIUS_M = 500
-logger = logging.getLogger("today-where")
+logger = logging.getLogger(__name__)
 
 
 def add_nearby_cafes(places: list[dict]) -> None:
@@ -33,8 +33,16 @@ def add_nearby_cafes(places: list[dict]) -> None:
                 response = client.get(CATEGORY_URL, params=params)
                 response.raise_for_status()
                 place["nearby_cafes"] = response.json()["meta"]["total_count"]
-            except (httpx.HTTPError, ValueError, KeyError) as error:
+            except httpx.TransportError as error:
+                # 시간 초과 · 연결 실패는 남은 장소도 같을 것이라 더 부르지 않는다.
+                logger.warning("카카오 로컬 API 연결 실패, 카페 수를 건너뜀: %s", error)
+                return
+            except httpx.HTTPStatusError as error:
                 logger.warning("카카오 로컬 API 실패: %s", error)
+                if error.response.status_code in (401, 403):  # 키 문제는 다시 불러도 같다
+                    return
+            except (ValueError, KeyError) as error:
+                logger.warning("카카오 로컬 API 응답을 읽지 못함: %s", error)
 
 
 def cafes_first(places: list[dict]) -> list[dict]:

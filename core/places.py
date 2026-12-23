@@ -4,6 +4,8 @@ import os
 
 import httpx
 
+from core.limits import take_call
+
 API_BASE = "https://apis.data.go.kr/B551011/KorService2"
 FETCH_ROWS = 20  # 한 번에 받아 오는 장소 수. 화면과 LLM 에 쓰는 수는 app.py 의 상한으로 줄인다.
 
@@ -72,6 +74,8 @@ def fetch_places(region: str, place_type: str, keyword: str = "") -> tuple[int, 
     key = os.environ.get("TOURAPI_SERVICE_KEY")
     if not key:
         raise PlaceApiError("환경변수 TOURAPI_SERVICE_KEY 가 비어 있다")
+    if not take_call("tourapi"):
+        raise PlaceApiError("오늘 TourAPI 호출 상한을 다 씀")
     params = {
         "serviceKey": key,
         "MobileOS": "ETC",
@@ -89,7 +93,11 @@ def fetch_places(region: str, place_type: str, keyword: str = "") -> tuple[int, 
         params["keyword"] = keyword
     try:
         response = httpx.get(f"{API_BASE}/{operation}", params=params, timeout=10)
-        payload = response.json()
-    except (httpx.HTTPError, ValueError) as error:
+    except httpx.HTTPError as error:
         raise PlaceApiError(str(error)) from error
+    try:
+        payload = response.json()
+    except ValueError as error:
+        # 인증 오류가 XML 로 오는 경우처럼 JSON 이 아니면 상태 코드와 본문 앞부분을 남긴다.
+        raise PlaceApiError(f"HTTP {response.status_code}: {response.text[:200]}") from error
     return parse_places(response.status_code, payload)
